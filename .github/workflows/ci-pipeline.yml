@@ -1,0 +1,169 @@
+name: CI Pipeline - BiCIAM
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: A. Build & Unit Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Compile and run JUnit 5 tests
+        run: mvn -B -ntp clean verify
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: ignore
+
+  quality-and-security:
+    name: B. Quality & Security Analysis
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Cache OWASP Dependency-Check NVD database
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: ${{ runner.os }}-owasp-nvd-${{ hashFiles('pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-owasp-nvd-
+
+      - name: Run JaCoCo, PMD, Checkstyle and SpotBugs
+        run: mvn -B -ntp clean verify -Pquality
+
+      - name: Fail if SpotBugs detects High-severity Security issues
+        run: |
+          python3 - << 'EOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          tree = ET.parse("target/spotbugsXml.xml")
+          root = tree.getroot()
+          high_sec = [
+              b for b in root.findall("BugInstance")
+              if b.attrib.get("category") == "SECURITY" and b.attrib.get("priority") == "1"
+          ]
+          print(f"SpotBugs high-severity security issues: {len(high_sec)}")
+          for b in high_sec:
+              print(f" - {b.attrib.get('type')}: {b.findtext('ShortMessage')}")
+          if high_sec:
+              sys.exit(1)
+          EOF
+
+      - name: Run OWASP Dependency-Check (fail on CVSS >= 7)
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [ -n "$NVD_API_KEY" ]; then
+            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7 -DnvdApiKey="$NVD_API_KEY"
+          else
+            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7
+          fi
+
+      - name: Upload quality and security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-security-reports
+          path: |
+            target/site/jacoco/
+            target/pmd.xml
+            target/checkstyle-result.xml
+            target/spotbugsXml.xml
+            target/dependency-check-report.html
+            target/dependency-check-report.json
+          if-no-files-found: ignore
+
+  sonarcloud-scan:
+    name: C. SonarCloud Scan
+    needs: [build-and-test, quality-and-security]
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build and generate JaCoCo coverage report
+        run: mvn -B -ntp clean verify
+
+      - name: Analyze with SonarCloud and wait for Quality Gate
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+        run: |
+          mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.6.0.6792:sonar \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.organization="$SONAR_ORGANIZATION" \
+            -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+            -Dsonar.token="$SONAR_TOKEN" \
+            -Dsonar.qualitygate.wait=true
+
+  package-artifact:
+    name: D. Package & Publish Artifact
+    needs: [build-and-test, quality-and-security, sonarcloud-scan]
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Package JAR artifact
+        run: mvn -B -ntp clean package -DskipTests
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: biciam-jar
+          path: target/*.jar
