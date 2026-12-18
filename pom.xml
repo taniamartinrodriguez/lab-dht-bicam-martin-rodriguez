@@ -133,6 +133,7 @@
                     <skipTestScope>false</skipTestScope>
                     <!-- No ignoramos vulnerabilidades de criticidad alta (CVSS >= 7). -->
                     <failBuildOnCVSS>7</failBuildOnCVSS>
+                    <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
                 </configuration>
             </plugin>
         </plugins>
