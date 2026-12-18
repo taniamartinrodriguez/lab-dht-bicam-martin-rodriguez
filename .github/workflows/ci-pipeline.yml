@@ -86,11 +86,9 @@ jobs:
           EOF
 
       - name: Run OWASP Dependency-Check (fail on CVSS >= 7)
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: |
-          if [ -n "$NVD_API_KEY" ]; then
-            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7 -DnvdApiKey="$NVD_API_KEY"
+          if [ -n "${{ secrets.NVD_API_KEY }}" ]; then
+            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7 -DnvdApiKey="${{ secrets.NVD_API_KEY }}"
           else
             mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7
           fi
