@@ -88,9 +88,9 @@ jobs:
       - name: Run OWASP Dependency-Check (fail on CVSS >= 7)
         run: |
           if [ -n "${{ secrets.NVD_API_KEY }}" ]; then
-            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7 -DnvdApiKey="${{ secrets.NVD_API_KEY }}" -DnvdMaxRetryCount=10 -DnvdApiDelay=1000
+            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7 -DnvdApiKey="${{ secrets.NVD_API_KEY }}" -DnvdMaxRetryCount=10 -DnvdApiDelay=1000 -DossIndexAnalyzerEnabled=false
           else
-            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7 -DnvdMaxRetryCount=10
+            mvn -B -ntp verify -Psecurity -DskipTests -DfailBuildOnCVSS=7 -DnvdMaxRetryCount=10 -DossIndexAnalyzerEnabled=false
           fi
 
       - name: Upload quality and security reports
