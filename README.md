@@ -17,5 +17,5 @@ Configurado en [`.github/workflows/ci-pipeline.yml`](.github/workflows/ci-pipeli
 
 ## Evidencias de Ejecución (Práctica 6)
 
-- **Ejecución exitosa**: *(pendiente de enlace tras la ejecución en GitHub Actions)*
-- **Ejecución fallida**: *(pendiente de enlace tras la simulación de fallo)*
+- **Ejecución exitosa (todas las etapas en verde + artefacto `.jar` generado)**: [Run #50395556732](https://github.com/taniamartinrodriguez/lab-dht-bicam-martin-rodriguez/actions/runs/50395556732) (commit `4ff071a`)
+- **Ejecución fallida (simulación de fallo en prueba unitaria JUnit 5, detención en etapa A)**: [Run #50397421201](https://github.com/taniamartinrodriguez/lab-dht-bicam-martin-rodriguez/actions/runs/50397421201) ([PR #8](https://github.com/taniamartinrodriguez/lab-dht-bicam-martin-rodriguez/pull/8))
